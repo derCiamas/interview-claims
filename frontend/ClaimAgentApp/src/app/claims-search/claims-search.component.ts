@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { ReactiveFormsModule, FormControl } from '@angular/forms';
 import { NgFor, NgIf } from '@angular/common';
 import { ClaimDto, ClaimsService } from './claims.service';
@@ -17,10 +17,19 @@ import { ClaimDto, ClaimsService } from './claims.service';
     </ul>
   `
 })
-export class ClaimsSearchComponent {
+export class ClaimsSearchComponent implements OnInit {
   readonly term = new FormControl('');
   results: ClaimDto[] = [];
   loading = false;
 
   constructor(private searchService: ClaimsService) {}
+
+  ngOnInit(): void {
+    this.loading = true;
+    this.searchService.search(this.term.valueChanges)
+      .subscribe(results => {
+        this.loading = false;
+        this.results = results;
+      });
+  }
 }
