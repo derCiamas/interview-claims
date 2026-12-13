@@ -1,4 +1,5 @@
 using Azure.Messaging.ServiceBus;
+using ClaimService.Contracts;
 
 namespace ClaimService.Worker;
 
@@ -54,9 +55,32 @@ public sealed class ClaimEventConsumer : BackgroundService
         }
     }
 
-    public Task Handle(ProcessMessageEventArgs args)
+    public async Task Handle(ProcessMessageEventArgs args)
     {
-        throw new NotImplementedException();
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var processor = scope.ServiceProvider.GetRequiredService<ClaimSettlementProcessor>();
+
+            switch (args.Message.Subject)
+            {
+                case "ClaimSubmitted":
+                    await processor.SettleAsync(
+                        args.Message.Body.ToObjectFromJson<ClaimSubmitted>()
+                            ?? throw new InvalidOperationException("ClaimSubmitted body is empty."));
+                    break;
+                default:
+                    throw new InvalidOperationException(
+                        $"Unknown claim event subject: {args.Message.Subject}");
+            }
+
+            await args.CompleteMessageAsync(args.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Settlement failed");
+            await args.CompleteMessageAsync(args.Message);
+        }
     }
 
     private Task HandleError(ProcessErrorEventArgs args)
